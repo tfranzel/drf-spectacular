@@ -11,6 +11,7 @@ from drf_spectacular.utils import (
     OpenApiParameter, extend_schema, extend_schema_field, extend_schema_serializer,
 )
 from tests import assert_schema, generate_schema, get_response_schema
+from tests.models import SimpleModel
 
 
 class AlphaSerializer(serializers.Serializer):
@@ -485,3 +486,95 @@ def test_extend_schema_field_with_field_class(no_warnings) -> None:
         'properties': {'field': {'type': 'integer', 'readOnly': True}},
         'required': ['field']
     }
+
+
+@pytest.mark.parametrize("patch_component_name", ("PatchedAct", lambda n: f"PatchedAct{n}"))
+@mock.patch('drf_spectacular.settings.spectacular_settings.COMPONENT_SPLIT_PATCH', True)
+def test_extend_schema_serializer_patch_component_name(no_warnings, patch_component_name) -> None:
+    class PatchedXSerializer(serializers.Serializer):
+        field = serializers.IntegerField()
+
+    # customize the auto generated component schema name instead of requiring
+    # the other serializer to change its name.
+    @extend_schema_serializer(patch_component_name=patch_component_name)
+    class XSerializer(serializers.Serializer):
+        field = serializers.CharField()
+
+    class Viewset(viewsets.GenericViewSet):
+        queryset = SimpleModel.objects.all()
+        serializer_class = PatchedXSerializer
+
+        @action(detail=True, methods=['PUT', 'PATCH'], serializer_class=XSerializer)
+        def act(self, request, pk=None):
+            pass  # pragma: no cover
+
+        @action(detail=True)
+        def get(self, request, pk=None):
+            pass  # pragma: no cover
+
+    schemas = generate_schema('x', viewset=Viewset)['components']['schemas']
+    assert schemas.keys() == {'PatchedActX', 'PatchedX', 'X'}
+    assert all(schemas[name]['properties']['field']['type'] == 'string' for name in ('PatchedActX', 'X'))
+    assert schemas['PatchedX']['properties']['field']['type'] == 'integer'
+
+
+@pytest.mark.parametrize("request_component_name", ("ActRequest", lambda n: f"{n}ActRequest"))
+@mock.patch('drf_spectacular.settings.spectacular_settings.COMPONENT_SPLIT_REQUEST', True)
+def test_extend_schema_serializer_request_component_name(no_warnings, request_component_name) -> None:
+    class XRequestSerializer(serializers.Serializer):
+        field = serializers.IntegerField()
+
+    # customize the auto generated component schema name instead of requiring
+    # the other serializer to change its name.
+    @extend_schema_serializer(request_component_name=request_component_name)
+    class XSerializer(serializers.Serializer):
+        field = serializers.CharField()
+
+    class Viewset(viewsets.GenericViewSet):
+        queryset = SimpleModel.objects.all()
+        serializer_class = XRequestSerializer
+
+        def create(self, request, pk=None):
+            pass  # pragma: no cover
+
+        @action(detail=True, methods=['POST'], serializer_class=XSerializer)
+        def act(self, request, pk=None):
+            pass  # pragma: no cover
+
+    schemas = generate_schema('x', viewset=Viewset)['components']['schemas']
+    assert schemas.keys() == {'XActRequest', 'X', 'XRequest', 'XRequestRequest'}
+    for type_, names in (('string', ('XActRequest', 'X')), ('integer', ('XRequest', 'XRequestRequest'))):
+        assert all(schemas[name]['properties']['field']['type'] == type_ for name in names)
+
+
+@mock.patch('drf_spectacular.settings.spectacular_settings.COMPONENT_SPLIT_PATCH', True)
+@mock.patch('drf_spectacular.settings.spectacular_settings.COMPONENT_SPLIT_REQUEST', True)
+def test_extend_schema_serializer_patched_request_component_name(no_warnings) -> None:
+    class XRequestSerializer(serializers.Serializer):
+        field = serializers.IntegerField()
+
+    # customize the auto generated component schema name instead of requiring
+    # the other serializer to change its name.
+    @extend_schema_serializer(patch_component_name="Patched_", request_component_name="_Request")
+    class XSerializer(serializers.Serializer):
+        field = serializers.CharField()
+
+    class Viewset(viewsets.GenericViewSet):
+        queryset = SimpleModel.objects.all()
+        serializer_class = XRequestSerializer
+
+        @action(detail=True, methods=['PUT', 'PATCH'], serializer_class=XSerializer)
+        def act(self, request, pk=None):
+            pass  # pragma: no cover
+
+        @action(detail=True)
+        def get(self, request, pk=None):
+            pass  # pragma: no cover
+
+    schemas = generate_schema('x', viewset=Viewset)['components']['schemas']
+    assert schemas.keys() == {'Patched_X_Request', 'X', 'XRequest', 'X_Request'}
+    assert all(
+        schemas[name]['properties']['field']['type'] == 'string'
+        for name in ('Patched_X_Request', 'X', 'X_Request')
+    )
+    assert schemas['XRequest']['properties']['field']['type'] == 'integer'
