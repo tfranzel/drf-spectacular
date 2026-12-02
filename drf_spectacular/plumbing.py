@@ -1061,7 +1061,14 @@ def is_versioning_supported(versioning_class) -> bool:
     ))
 
 
-def operation_matches_version(view, requested_version) -> bool:
+def operation_matches_version(view, requested_version, path_regex=None) -> bool:
+    if path_regex and issubclass(view.versioning_class, versioning.URLPathVersioning):
+        # the route itself may restrict the allowed versions, e.g. (?P<version>v2)
+        version_pattern = analyze_named_regex_pattern(path_regex).get(
+            view.versioning_class.version_param
+        )
+        if version_pattern and not re.fullmatch(version_pattern, str(requested_version)):
+            return False
     try:
         version, _ = view.determine_version(view.request, **view.kwargs)
     except exceptions.NotAcceptable:
