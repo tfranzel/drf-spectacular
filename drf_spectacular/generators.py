@@ -246,7 +246,7 @@ class SchemaGenerator(BaseSchemaGenerator):
                 if not version:
                     continue
                 path = modify_for_versioning(self.inspector.patterns, method, path, view, version)
-                if not operation_matches_version(view, version):
+                if not operation_matches_version(view, version, path_regex):
                     continue
 
             assert isinstance(view.schema, AutoSchema), (

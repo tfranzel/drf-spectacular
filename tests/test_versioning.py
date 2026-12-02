@@ -86,6 +86,28 @@ def test_url_path_versioning(no_warnings, viewset_cls, version):
     assert_schema(schema, f'tests/test_versioning_{version}.yml')
 
 
+@pytest.mark.parametrize(['version', 'paths'], [
+    ('v1', ['/v1/x/', '/v1/x/{id}/']),
+    ('v2', ['/v2/x/', '/v2/x/{id}/', '/v2/only-v2/']),
+])
+def test_url_path_versioning_respects_version_regex(no_warnings, version, paths):
+    class XAPIView(generics.RetrieveAPIView):
+        versioning_class = URLPathVersioning
+        serializer_class = Xv1Serializer
+
+    router = routers.SimpleRouter()
+    router.register('x', PathVersioningViewset2, basename='x')
+    generator = SchemaGenerator(
+        patterns=[
+            re_path(r'^(?P<version>v2)/only-v2/$', XAPIView.as_view()),
+            re_path(r'^(?P<version>v[12])/', include((router.urls, 'x'))),
+        ],
+        api_version=version,
+    )
+    schema = generator.get_schema(request=None, public=True)
+    assert sorted(schema['paths']) == sorted(paths)
+
+
 @pytest.mark.parametrize('viewset_cls', [NamespaceVersioningViewset, NamespaceVersioningViewset2])
 @pytest.mark.parametrize('version', ['v1', 'v2'])
 def test_namespace_versioning(no_warnings, viewset_cls, version):
