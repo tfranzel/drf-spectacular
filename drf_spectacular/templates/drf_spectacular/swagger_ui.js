@@ -124,3 +124,90 @@ const ui = SwaggerUIBundle({
 });
 
 {% if oauth2_config %}ui.initOAuth({{ oauth2_config|safe }});{% endif %}
+
+const COPY_ICON_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>' +
+  '<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>' +
+  "</svg>";
+
+const CHECK_ICON_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<polyline points="20 6 9 17 4 12"></polyline>' +
+  "</svg>";
+
+const copyEndpointPath = (text) => {
+  if (navigator.clipboard && window.isSecureContext) {
+    return navigator.clipboard.writeText(text);
+  }
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+  document.body.appendChild(textarea);
+  textarea.select();
+  try {
+    document.execCommand("copy");
+    return Promise.resolve();
+  } catch (err) {
+    return Promise.reject(err);
+  } finally {
+    document.body.removeChild(textarea);
+  }
+};
+
+const addCopyButtons = () => {
+  const summaries = document.querySelectorAll("#swagger-ui .opblock-summary");
+  for (const summary of summaries) {
+    if (
+      summary.querySelector(".drf-spectacular-copy-btn") ||
+      summary.querySelector(".opblock-summary-copy-btn")
+    ) {
+      continue;
+    }
+    const pathEl = summary.querySelector(
+      ".opblock-summary-path, .opblock-summary-path__deprecated"
+    );
+    if (!pathEl) {
+      continue;
+    }
+    const endpointPath = (pathEl.dataset.path || pathEl.textContent || "").trim();
+    if (!endpointPath) {
+      continue;
+    }
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "drf-spectacular-copy-btn";
+    btn.title = "Copy endpoint path";
+    btn.setAttribute("aria-label", `Copy ${endpointPath}`);
+    btn.innerHTML = COPY_ICON_SVG;
+
+    let resetTimer = null;
+    btn.addEventListener("click", (event) => {
+      event.stopPropagation();
+      event.preventDefault();
+      copyEndpointPath(endpointPath)
+        .then(() => {
+          btn.innerHTML = CHECK_ICON_SVG;
+          btn.classList.add("copied");
+          btn.title = "Copied!";
+          clearTimeout(resetTimer);
+          resetTimer = setTimeout(() => {
+            btn.innerHTML = COPY_ICON_SVG;
+            btn.classList.remove("copied");
+            btn.title = "Copy endpoint path";
+          }, 1500);
+        })
+        .catch(() => {});
+    });
+
+    pathEl.insertAdjacentElement("afterend", btn);
+  }
+};
+
+const swaggerUiRoot = document.getElementById("swagger-ui");
+if (swaggerUiRoot) {
+  const observer = new MutationObserver(addCopyButtons);
+  observer.observe(swaggerUiRoot, { childList: true, subtree: true });
+  addCopyButtons();
+}

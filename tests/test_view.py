@@ -194,3 +194,19 @@ def test_swagger_oauth_redirect_view(get_params):
     else:
         assert response.headers['Location'] ==\
                '/static/drf_spectacular_sidecar/swagger-ui-dist/oauth2-redirect.html?' + get_params
+
+
+@pytest.mark.urls(__name__)
+def test_spectacular_swagger_ui_copy_button(no_warnings):
+    response = APIClient().get('/api/v2/schema/swagger-ui/')
+    assert response.status_code == 200
+    assert b'.drf-spectacular-copy-btn' in response.content
+    assert b'addCopyButtons' in response.content
+
+    alt_html = APIClient().get('/api/v2/schema/swagger-ui-alt/')
+    assert alt_html.status_code == 200
+    assert b'.drf-spectacular-copy-btn' in alt_html.content
+
+    alt_js = APIClient().get('/api/v2/schema/swagger-ui-alt/?script=')
+    assert alt_js.status_code == 200
+    assert b'addCopyButtons' in alt_js.content
