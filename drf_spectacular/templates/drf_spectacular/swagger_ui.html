@@ -11,6 +11,30 @@
       html { box-sizing: border-box; overflow-y: scroll; }
       *, *:after, *:before { box-sizing: inherit; }
       body { background: #fafafa; margin: 0; }
+      .drf-spectacular-copy-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin-left: 6px;
+        padding: 2px 4px;
+        border: 1px solid transparent;
+        border-radius: 4px;
+        background: transparent;
+        color: #6b7280;
+        cursor: pointer;
+        vertical-align: middle;
+        opacity: 0.7;
+        transition: opacity 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+      }
+      .drf-spectacular-copy-btn:hover {
+        opacity: 1;
+        color: #3b4151;
+        background-color: rgba(0, 0, 0, 0.06);
+      }
+      .drf-spectacular-copy-btn.copied {
+        opacity: 1;
+        color: #16a34a;
+      }
     </style>
     {% endblock head %}
   </head>
