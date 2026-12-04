@@ -28,6 +28,14 @@ def test_sidecar_shortcut_urls_are_resolved(no_warnings):
     assert b'"/static/drf_spectacular_sidecar/swagger-ui-dist/favicon-32x32.png"' in response.content
     response = APIClient().get('/api/schema/redoc/')
     assert b'"/static/drf_spectacular_sidecar/redoc/bundles/redoc.standalone.js"' in response.content
+    # the bundled file decides whether it is loaded as ES module (Redoc 3) or classic script (Redoc 2)
+    import drf_spectacular_sidecar
+    module_root = os.path.dirname(inspect.getfile(drf_spectacular_sidecar))
+    bundle = os.path.join(module_root, 'static/drf_spectacular_sidecar/redoc/bundles/redoc.standalone.js')
+    with open(bundle, 'rb') as fh:
+        is_module = b'import.meta' in fh.read()
+    assert (b'<script type="module" src=' in response.content) is is_module
+    assert (b'<script src=' in response.content) is not is_module
 
 
 @pytest.mark.contrib('drf_spectacular_sidecar')

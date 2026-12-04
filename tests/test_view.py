@@ -120,10 +120,141 @@ def test_spectacular_ui_view(no_warnings, ui):
     if ui == 'redoc':
         assert b'<title>Redoc</title>' in response.content
         assert spectacular_settings.REDOC_DIST.encode() in response.content
+        # the default REDOC_DIST is Redoc 3
+        assert b'<script type="module" src=' in response.content
     else:
         assert b'<title>Swagger</title>' in response.content
         assert spectacular_settings.SWAGGER_UI_DIST.encode() in response.content
     assert b'"/api/v2/schema/"' in response.content
+
+
+REDOC_2_DIST = 'https://cdn.jsdelivr.net/npm/redoc@2.5.4'
+REDOC_3_DIST = 'https://cdn.jsdelivr.net/npm/redoc@3'
+REDOC_FONTS = b'https://fonts.googleapis.com/css2?family=Montserrat'
+
+
+@pytest.mark.parametrize('redoc_settings, expected', [
+    ({'hideDownloadButtons': True}, b'{\n  "hideDownloadButtons": true\n}'),
+    ('{hideDownloadButtons: true}', b'{hideDownloadButtons: true}'),
+])
+@mock.patch('drf_spectacular.settings.spectacular_settings.REDOC_DIST', REDOC_3_DIST)
+@pytest.mark.urls(__name__)
+def test_spectacular_redoc_module_settings(no_warnings, redoc_settings, expected):
+    with mock.patch('drf_spectacular.settings.spectacular_settings.REDOC_UI_SETTINGS', redoc_settings):
+        response = APIClient().get('/api/v2/schema/redoc/?lang=en&version=v2')
+
+    assert response.status_code == 200
+    assert b'<script type="module">' in response.content
+    assert f'import(new URL("{REDOC_3_DIST}/bundles/redoc.standalone.js"'.encode() in response.content
+    assert b'const redocSettings = ' + expected + b';' in response.content
+    assert b'"/api/v2/schema/?lang\\u003Den\\u0026version\\u003Dv2"' in response.content
+    assert b'<script src=' not in response.content
+    assert REDOC_FONTS not in response.content
+
+
+@mock.patch('drf_spectacular.settings.spectacular_settings.REDOC_DIST', REDOC_3_DIST)
+@pytest.mark.urls(__name__)
+def test_spectacular_redoc_module_without_settings(no_warnings):
+    response = APIClient().get('/api/v2/schema/redoc/')
+    assert response.status_code == 200
+    assert b'<redoc spec-url="/api/v2/schema/"></redoc>' in response.content
+    assert (
+        f'<script type="module" src="{REDOC_3_DIST}/bundles/redoc.standalone.js"></script>'.encode()
+        in response.content
+    )
+    # no inline script, so that the page works without 'unsafe-inline' in a content security policy.
+    assert response.content.count(b'<script') == 1
+    assert REDOC_FONTS not in response.content
+
+
+@pytest.mark.parametrize('redoc_settings', [{}, {'hideDownloadButton': True}])
+@mock.patch('drf_spectacular.settings.spectacular_settings.REDOC_DIST', REDOC_2_DIST)
+@pytest.mark.urls(__name__)
+def test_spectacular_redoc_classic_script(no_warnings, redoc_settings):
+    with mock.patch('drf_spectacular.settings.spectacular_settings.REDOC_UI_SETTINGS', redoc_settings):
+        response = APIClient().get('/api/v2/schema/redoc/')
+
+    assert response.status_code == 200
+    assert f'<script src="{REDOC_2_DIST}/bundles/redoc.standalone.js"></script>'.encode() in response.content
+    assert b'type="module"' not in response.content
+    assert REDOC_FONTS in response.content
+    if redoc_settings:
+        assert b'const redocSettings = {\n  "hideDownloadButton": true\n};' in response.content
+        assert b'Redoc.init("/api/v2/schema/", redocSettings' in response.content
+    else:
+        assert b'<redoc spec-url="/api/v2/schema/"></redoc>' in response.content
+        assert response.content.count(b'<script') == 1
+
+
+@pytest.mark.parametrize('dist, is_module', [
+    ('https://cdn.jsdelivr.net/npm/redoc@latest', True),
+    ('https://cdn.jsdelivr.net/npm/redoc@next', True),
+    ('https://cdn.jsdelivr.net/npm/redoc', True),
+    ('https://cdn.jsdelivr.net/npm/redoc@3', True),
+    ('https://cdn.jsdelivr.net/npm/redoc@3.3.0', True),
+    ('https://cdn.jsdelivr.net/npm/redoc@3.0.0-rc.4', True),
+    ('https://cdn.jsdelivr.net/npm/redoc@4', True),
+    ('https://unpkg.com/redoc@3.3.0', True),
+    ('https://unpkg.com/redoc', True),
+    ('https://cdn.redoc.ly/redoc/latest', True),
+    ('https://cdn.redoc.ly/redoc/v3.x', True),
+    ('https://cdn.redoc.ly/redoc/v3.3.0', True),
+    ('https://example.com/redoc@3', True),
+    ('https://example.com/vendor/redoc/3.3.0', True),
+    ('https://cdn.jsdelivr.net/npm/redoc@2', False),
+    ('https://cdn.jsdelivr.net/npm/redoc@2.5.4', False),
+    ('https://cdn.jsdelivr.net/npm/redoc@2.0.0-rc.40', False),
+    ('https://cdn.jsdelivr.net/npm/redoc@^2', False),
+    ('https://unpkg.com/redoc@2.1.5', False),
+    ('https://cdn.redoc.ly/redoc/v2.x', False),
+    ('https://cdn.redoc.ly/redoc/v2.5.4', False),
+    # version is unknown, which is treated as Redoc 2
+    ('https://example.com/assets/redoc', False),
+    ('https://example.com/redoc/3d-party', False),
+    ('https://example.com/redoc/2024-assets', False),
+    ('https://example.com/redoc/20240101', False),
+    ('assets/redoc', False),
+    # below STATIC_URL, but the staticfiles finders cannot find the file, so the version decides
+    ('/static/unknown/redoc', False),
+    ('/static/unknown/redoc@3', True),
+])
+@pytest.mark.urls(__name__)
+def test_spectacular_redoc_module_detection(no_warnings, dist, is_module):
+    with mock.patch('drf_spectacular.settings.spectacular_settings.REDOC_DIST', dist):
+        response = APIClient().get('/api/v2/schema/redoc/')
+    assert (b'<script type="module" src=' in response.content) is is_module
+
+
+SIDECAR_BUNDLE = 'drf_spectacular_sidecar/redoc/bundles/redoc.standalone.js'
+STATIC_BUNDLE = 'vendor/redoc/bundles/redoc.standalone.js'
+REDOC_3_BUNDLE_END = b'})();export{RedocStandalone,hydrate,init};'
+REDOC_2_BUNDLE_END = b'}()});\n//# sourceMappingURL=redoc.standalone.js.map'
+
+
+@pytest.mark.parametrize('dist, static_path, bundle, is_module', [
+    ('SIDECAR', SIDECAR_BUNDLE, REDOC_3_BUNDLE_END, True),
+    ('SIDECAR', SIDECAR_BUNDLE, REDOC_2_BUNDLE_END, False),
+    ('/static/vendor/redoc', STATIC_BUNDLE, REDOC_3_BUNDLE_END, True),
+    ('/static/vendor/redoc', STATIC_BUNDLE, REDOC_2_BUNDLE_END, False),
+    ('/static/vendor/redoc', STATIC_BUNDLE, b'export { a as init };\n//# sourceMappingURL=x.js.map\n', True),
+    ('/static/vendor/redoc', STATIC_BUNDLE, b'e.Redoc=t("export{a};")}));\n//# sourceMappingURL=x.js.map', False),
+    ('/static/vendor/redoc', STATIC_BUNDLE, b'', False),
+])
+@pytest.mark.urls(__name__)
+def test_spectacular_redoc_module_detection_static_file(no_warnings, tmp_path, dist, static_path, bundle, is_module):
+    from drf_spectacular.views import _static_file_is_es_module
+
+    bundle_path = tmp_path / 'redoc.standalone.js'
+    bundle_path.write_bytes(b'/* padding */' * 200 + bundle)
+    _static_file_is_es_module.cache_clear()
+    try:
+        with mock.patch('drf_spectacular.settings.spectacular_settings.REDOC_DIST', dist):
+            with mock.patch('drf_spectacular.views.finders.find', return_value=str(bundle_path)) as find:
+                response = APIClient().get('/api/v2/schema/redoc/')
+        find.assert_called_once_with(static_path)
+        assert (b'<script type="module" src=' in response.content) is is_module
+    finally:
+        _static_file_is_es_module.cache_clear()
 
 
 @pytest.mark.urls(__name__)

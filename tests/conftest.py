@@ -27,6 +27,7 @@ def pytest_configure(config):
         'oauth2_provider',
         'django_filters',
         'knox',
+        'drf_spectacular_sidecar',
         # this is not strictly required and when added django-polymorphic
         # currently breaks the whole Django/DRF upstream testing.
         # 'polymorphic',

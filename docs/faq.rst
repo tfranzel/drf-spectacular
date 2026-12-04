@@ -63,6 +63,31 @@ Solution for Redoc:
     CSP_STYLE_SRC = ("'self'", "'unsafe-inline'", "fonts.googleapis.com")
     CSP_FONT_SRC = ("'self'", "fonts.gstatic.com")
 
+.. note:: The policy above is sufficient as long as ``REDOC_UI_SETTINGS`` is empty. Setting it adds an
+  inline script to the page, which requires ``'unsafe-inline'`` just like Swagger UI.
+
+.. note:: Redoc 3 does not load the Google fonts anymore, so ``fonts.googleapis.com`` and ``fonts.gstatic.com``
+  are only needed for Redoc 2.
+
+.. note:: Redoc 3 collects `anonymous usage data <https://redocly.com/docs/redoc/v3.x/telemetry>`_, which the
+  ``disableTelemetry`` option in ``REDOC_UI_SETTINGS`` turns off. The policy above blocks these requests
+  without affecting the page. Redoc 3 also reports a blocked ``eval``: it checks if search can run in a web
+  worker, and searches on the main thread if it cannot.
+
+My Redoc page is blank after changing ``REDOC_DIST``
+----------------------------------------------------
+
+Redoc 3 ships its bundle as an ES module while Redoc 2 ships a classic script, and each one only works
+when loaded accordingly. For ``'SIDECAR'`` and locations below ``STATIC_URL``, *drf-spectacular* looks at
+the file itself, as long as Django's staticfiles finders can find it (in ``STATICFILES_DIRS`` or in the
+``static`` folder of an app). Otherwise it goes by the version in ``REDOC_DIST`` (e.g. ``redoc@latest``,
+``redoc@3``, ``redoc@2.5.4``), and a location that does not contain a version is loaded as Redoc 2. If you
+host Redoc 3 at such a location, add the version to the path (e.g. ``https://example.com/redoc@3``).
+
+Also note that ES modules from another origin are only loaded if that server sends CORS headers,
+and that Redoc 3 `renamed and removed <https://redocly.com/docs/redoc/v3.x/config-migration>`_ some
+of the options used in ``REDOC_UI_SETTINGS``.
+
 I cannot use :py:func:`@extend_schema <drf_spectacular.utils.extend_schema>` on library code
 --------------------------------------------------------------------------------------------
 

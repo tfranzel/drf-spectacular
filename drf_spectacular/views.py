@@ -1,9 +1,13 @@
 import json
+import os
+import re
 from collections import namedtuple
+from functools import lru_cache
 from importlib import import_module
 from typing import Any, Dict, List, Optional, Type
 
 from django.conf import settings
+from django.contrib.staticfiles import finders
 from django.templatetags.static import static
 from django.utils import translation
 from django.utils.translation import gettext_lazy as _
@@ -117,6 +121,19 @@ class SpectacularJSONAPIView(SpectacularAPIView):
 
 def _get_sidecar_url(filepath):
     return static(f'drf_spectacular_sidecar/{filepath}')
+
+
+@lru_cache(maxsize=None)
+def _static_file_is_es_module(path: str) -> Optional[bool]:
+    """ None if the staticfiles finders cannot find the file. """
+    absolute_path = finders.find(path)
+    if not absolute_path:
+        return None
+    with open(absolute_path, 'rb') as fh:
+        fh.seek(max(os.path.getsize(absolute_path) - 1024, 0))
+        tail = fh.read()
+    # ES module bundles end with their export statement, optionally followed by a source map comment.
+    return bool(re.search(rb'\bexport\s*{[^{}]*}\s*;?\s*(//[^\n]*)?\s*$', tail))
 
 
 class SpectacularSwaggerView(APIView):
@@ -247,6 +264,7 @@ class SpectacularRedocView(APIView):
             data={
                 'title': self.title,
                 'redoc_standalone': self._redoc_standalone(),
+                'redoc_module': self._redoc_is_module(),
                 'schema_url': self._get_schema_url(request),
                 'settings': self._dump(spectacular_settings.REDOC_UI_SETTINGS),
             },
@@ -266,6 +284,30 @@ class SpectacularRedocView(APIView):
         if spectacular_settings.REDOC_DIST == 'SIDECAR':
             return _get_sidecar_url('redoc/bundles/redoc.standalone.js')
         return f'{spectacular_settings.REDOC_DIST}/bundles/redoc.standalone.js'
+
+    @staticmethod
+    def _redoc_is_module() -> bool:
+        """
+        Redoc 3 ships the standalone bundle as an ES module, Redoc 2 as a classic script.
+        For SIDECAR and locations below STATIC_URL that the staticfiles finders can find,
+        the file itself decides. Otherwise the version in REDOC_DIST decides, and a location
+        that does not name a version is treated as Redoc 2.
+        """
+        dist = str(spectacular_settings.REDOC_DIST)
+        bundle = 'bundles/redoc.standalone.js'
+        if dist == 'SIDECAR':
+            return bool(_static_file_is_es_module(f'drf_spectacular_sidecar/redoc/{bundle}'))
+        static_url = str(settings.STATIC_URL or '')
+        if static_url and dist.startswith(static_url):
+            is_module = _static_file_is_es_module(f'{dist[len(static_url):]}/{bundle}')
+            if is_module is not None:
+                return is_module
+        if re.search(r'redoc@(latest|next)\b|cdn\.redoc\.ly/redoc/latest\b', dist):
+            return True
+        if re.search(r'(cdn\.jsdelivr\.net/npm|unpkg\.com)/redoc/?$', dist):
+            return True
+        major_version = re.search(r'redoc[@/][v^~]?(\d{1,2})(?=$|[./])', dist)
+        return major_version is not None and int(major_version.group(1)) >= 3
 
     def _get_schema_url(self, request):
         schema_url = self.url or get_relative_url(reverse(self.url_name, request=request))
