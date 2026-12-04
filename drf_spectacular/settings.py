@@ -75,11 +75,19 @@ SPECTACULAR_DEFAULTS: Dict[str, Any] = {
     # https://redocly.com/docs/redoc/config/#functional-settings
     # The settings are serialized with json.dumps(). If you need customized JS, use a
     # string instead. The string must then contain valid JS and is passed unchanged.
+    # Redoc 3 renamed and removed some Redoc 2 options, see
+    # https://redocly.com/docs/redoc/v3.x/config-migration
+    # Redoc 3 collects anonymous usage data, see https://redocly.com/docs/redoc/v3.x/telemetry
+    # The 'disableTelemetry' option turns it off.
     'REDOC_UI_SETTINGS': {},
 
     # CDNs for swagger and redoc. You can change the version or even host your
     # own depending on your requirements. For self-hosting, have a look at
     # the sidecar option in the README.
+    # Redoc 3 is loaded as ES module and Redoc 2 as classic script. For SIDECAR and locations
+    # below STATIC_URL that Django's staticfiles finders can find, the file itself decides.
+    # Otherwise the version in REDOC_DIST decides (e.g. redoc@latest, redoc@3, redoc@2.5.4),
+    # and a location without a version is loaded as Redoc 2.
     'SWAGGER_UI_DIST': 'https://cdn.jsdelivr.net/npm/swagger-ui-dist@latest',
     'SWAGGER_UI_FAVICON_HREF': 'https://cdn.jsdelivr.net/npm/swagger-ui-dist@latest/favicon-32x32.png',
     'REDOC_DIST': 'https://cdn.jsdelivr.net/npm/redoc@latest',
