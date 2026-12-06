@@ -12,6 +12,7 @@ if sys.version_info >= (3, 8):
 else:
     from typing_extensions import TypedDict
 
+import jsonschema
 import pytest
 from django import __version__ as DJANGO_VERSION
 from django.db import models
@@ -21,9 +22,9 @@ from rest_framework import generics, serializers
 
 from drf_spectacular.openapi import AutoSchema
 from drf_spectacular.plumbing import (
-    analyze_named_regex_pattern, build_basic_type, build_choice_field, detype_pattern,
-    follow_field_source, force_instance, get_doc, get_list_serializer, get_relative_url, is_field,
-    is_serializer, resolve_type_hint, safe_ref, set_query_parameters,
+    analyze_named_regex_pattern, build_array_type, build_basic_type, build_choice_field,
+    detype_pattern, follow_field_source, force_instance, get_doc, get_list_serializer,
+    get_relative_url, is_field, is_serializer, resolve_type_hint, safe_ref, set_query_parameters,
 )
 from drf_spectacular.validation import validate_schema
 from tests import generate_schema
@@ -61,6 +62,24 @@ def test_force_instance():
     assert isinstance(force_instance(serializers.CharField), serializers.CharField)
     assert force_instance(5) == 5
     assert force_instance(dict) == dict
+
+
+def test_build_array_type_emits_item_count_bounds():
+    schema = build_array_type(build_basic_type(int), min_length=2, max_length=3)
+    assert schema == {
+        'type': 'array',
+        'items': {'type': 'integer'},
+        'minItems': 2,
+        'maxItems': 3,
+    }
+    jsonschema.validate([1, 2], schema)
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate([1], schema)
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate([1, 2, 3, 4], schema)
+
+    unbounded = build_array_type(build_basic_type(int))
+    assert unbounded == {'type': 'array', 'items': {'type': 'integer'}}
 
 
 def test_follow_field_source_forward_reverse(no_warnings):
@@ -144,7 +163,7 @@ TYPE_HINT_TEST_PARAMS = [
         {'type': 'array', 'items': {}}
     ), (
         typing.Tuple[int, int, int],
-        {'type': 'array', 'items': {'type': 'integer'}, 'minLength': 3, 'maxLength': 3}
+        {'type': 'array', 'items': {'type': 'integer'}, 'minItems': 3, 'maxItems': 3}
     ), (
         typing.Set[datetime],
         {'type': 'array', 'items': {'type': 'string', 'format': 'date-time'}}
