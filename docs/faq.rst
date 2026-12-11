@@ -44,6 +44,10 @@ Solution for Swagger UI:
   ``SpectacularSwaggerSplitView`` instead, which does a separate request for the script. Note however
   that some URL rewriting deployments will break it. Use this option only if you really need to.
 
+.. note:: With a nonce-based policy, ``unsafe-inline`` is not needed either. Both UIs put the request's
+  nonce on every ``<script>``, using Django's built-in CSP (Django 6.0+, with the
+  ``django.template.context_processors.csp`` context processor enabled) or ``django-csp``.
+
 Solution for Redoc:
 ^^^^^^^^^^^^^^^^^^^
 

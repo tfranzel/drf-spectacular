@@ -18,14 +18,14 @@
     {% block body %}
     {% if settings %}
     <div id="redoc-container"></div>
-    <script src="{{ redoc_standalone }}"></script>
-    <script>
+    <script src="{{ redoc_standalone }}"{% if csp_nonce is not None %} nonce="{{ csp_nonce }}"{% endif %}></script>
+    <script{% if csp_nonce is not None %} nonce="{{ csp_nonce }}"{% endif %}>
       const redocSettings = {{ settings|safe }};
       Redoc.init("{{ schema_url }}", redocSettings, document.getElementById('redoc-container'))
     </script>
     {% else %}
     <redoc spec-url="{{ schema_url }}"></redoc>
-    <script src="{{ redoc_standalone }}"></script>
+    <script src="{{ redoc_standalone }}"{% if csp_nonce is not None %} nonce="{{ csp_nonce }}"{% endif %}></script>
     {% endif %}
     {% endblock body %}
   </body>

@@ -119,6 +119,14 @@ def _get_sidecar_url(filepath):
     return static(f'drf_spectacular_sidecar/{filepath}')
 
 
+def _get_csp_nonce_context(request) -> Dict[str, Any]:
+    # django-csp puts the nonce on the request. Django's built-in CSP provides it through the
+    # csp context processor, which an explicit csp_nonce in the view's data would shadow.
+    if hasattr(request, 'csp_nonce'):
+        return {'csp_nonce': request.csp_nonce}
+    return {}
+
+
 class SpectacularSwaggerView(APIView):
     renderer_classes = [TemplateHTMLRenderer]
     permission_classes = spectacular_settings.SERVE_PERMISSIONS
@@ -145,6 +153,7 @@ class SpectacularSwaggerView(APIView):
                 'script_url': None,
                 'csrf_header_name': self._get_csrf_header_name(),
                 'schema_auth_names': self._dump(self._get_schema_auth_names()),
+                **_get_csp_nonce_context(request),
             },
             template_name=self.template_name,
             headers={
@@ -226,7 +235,8 @@ class SpectacularSwaggerSplitView(SpectacularSwaggerView):
                         url=script_url,
                         lang=request.GET.get('lang'),
                         script=''  # signal to deliver init script
-                    )
+                    ),
+                    **_get_csp_nonce_context(request),
                 },
                 template_name=self.template_name,
             )
@@ -249,6 +259,7 @@ class SpectacularRedocView(APIView):
                 'redoc_standalone': self._redoc_standalone(),
                 'schema_url': self._get_schema_url(request),
                 'settings': self._dump(spectacular_settings.REDOC_UI_SETTINGS),
+                **_get_csp_nonce_context(request),
             },
             template_name=self.template_name
         )

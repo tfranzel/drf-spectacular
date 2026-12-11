@@ -1,9 +1,13 @@
+import copy
+from importlib import import_module
 from unittest import mock
 
 import pytest
 import yaml
 from django import __version__ as DJANGO_VERSION
+from django.conf import settings
 from django.http import HttpResponseRedirect
+from django.test import override_settings
 from django.urls import path
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
@@ -16,6 +20,7 @@ from drf_spectacular.views import (
     SpectacularAPIView, SpectacularRedocView, SpectacularSwaggerOauthRedirectView,
     SpectacularSwaggerSplitView, SpectacularSwaggerView,
 )
+from tests import assert_all_scripts_nonced
 
 
 @extend_schema(responses=OpenApiTypes.FLOAT)
@@ -124,6 +129,7 @@ def test_spectacular_ui_view(no_warnings, ui):
         assert b'<title>Swagger</title>' in response.content
         assert spectacular_settings.SWAGGER_UI_DIST.encode() in response.content
     assert b'"/api/v2/schema/"' in response.content
+    assert b'nonce=' not in response.content
 
 
 @pytest.mark.urls(__name__)
@@ -162,6 +168,34 @@ def test_spectacular_ui_param_passthrough(no_warnings):
     response = APIClient().get('/api/v2/schema/swagger-ui/?foo=bar&lang=jp&version=v2')
     assert response.status_code == 200
     assert b'url: "/api/v2/schema/?lang\\u003Djp\\u0026version\\u003Dv2"' in response.content
+
+
+def builtin_csp_settings():
+    # django.utils.csp only exists on Django 6.0+, which the lint environment doesn't have.
+    CSP = import_module('django.utils.csp').CSP
+    templates = copy.deepcopy(settings.TEMPLATES)
+    templates[0]['OPTIONS']['context_processors'].append('django.template.context_processors.csp')
+    return dict(
+        MIDDLEWARE=[*settings.MIDDLEWARE, 'django.middleware.csp.ContentSecurityPolicyMiddleware'],
+        TEMPLATES=templates,
+        SECURE_CSP={'script-src': [CSP.SELF, CSP.NONCE, CSP.STRICT_DYNAMIC]},
+    )
+
+
+@pytest.mark.skipif(DJANGO_VERSION < '6', reason='Built-in CSP introduced in Django 6.0')
+@pytest.mark.parametrize(['ui', 'redoc_settings'], [
+    ('swagger-ui', {}),
+    ('swagger-ui-alt', {}),
+    ('redoc', {}),
+    ('redoc', {'hideDownloadButtons': True}),
+])
+@pytest.mark.urls(__name__)
+def test_spectacular_ui_builtin_csp_nonce(no_warnings, ui, redoc_settings):
+    with mock.patch('drf_spectacular.settings.spectacular_settings.REDOC_UI_SETTINGS', redoc_settings):
+        with override_settings(**builtin_csp_settings()):
+            response = APIClient().get(f'/api/v2/schema/{ui}/')
+    assert response.status_code == 200
+    assert_all_scripts_nonced(response)
 
 
 @pytest.mark.parametrize('url', ['/api/schema-str1/', '/api/schema-str2/'])
