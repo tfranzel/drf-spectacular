@@ -1,6 +1,7 @@
 import difflib
 import json
 import os
+import re
 
 from drf_spectacular.validation import validate_schema
 
@@ -59,6 +60,16 @@ def assert_equal(actual, expected):
     )
     diff = ''.join(diff)
     assert actual == expected and not diff, diff
+
+
+def assert_all_scripts_nonced(response):
+    # The header carries a nonce only if the template read it while rendering.
+    nonce_match = re.search(r"'nonce-([^']+)'", response['Content-Security-Policy'])
+    assert nonce_match, response['Content-Security-Policy']
+    script_tags = re.findall(rb'<script\b[^>]*>', response.content)
+    assert script_tags
+    for tag in script_tags:
+        assert f'nonce="{nonce_match.group(1)}"'.encode() in tag
 
 
 def generate_schema(route, viewset=None, view=None, view_function=None, patterns=None):

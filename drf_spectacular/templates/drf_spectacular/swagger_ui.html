@@ -17,12 +17,12 @@
   <body>
     {% block body %}
     <div id="swagger-ui"></div>
-    <script src="{{ swagger_ui_bundle }}"></script>
-    <script src="{{ swagger_ui_standalone }}"></script>
+    <script src="{{ swagger_ui_bundle }}"{% if csp_nonce is not None %} nonce="{{ csp_nonce }}"{% endif %}></script>
+    <script src="{{ swagger_ui_standalone }}"{% if csp_nonce is not None %} nonce="{{ csp_nonce }}"{% endif %}></script>
     {% if script_url %}
-    <script src="{{ script_url }}"></script>
+    <script src="{{ script_url }}"{% if csp_nonce is not None %} nonce="{{ csp_nonce }}"{% endif %}></script>
     {% else %}
-    <script>
+    <script{% if csp_nonce is not None %} nonce="{{ csp_nonce }}"{% endif %}>
     {% include template_name_js %}
     </script>
     {% endif %}
