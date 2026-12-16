@@ -450,6 +450,16 @@ def test_safe_ref():
     assert safe_ref(schema) == safe_ref(schema)
 
 
+@pytest.mark.parametrize('oas_version', ['3.1.0', '3.2.0'])
+def test_safe_ref_jsonschema_compliant(oas_version):
+    with mock.patch('drf_spectacular.settings.spectacular_settings.OAS_VERSION', oas_version):
+        schema = {'$ref': '#/components/schemas/Foo', 'default': 'bar'}
+        assert safe_ref(schema) == {'$ref': '#/components/schemas/Foo', 'default': 'bar'}
+        assert safe_ref({'allOf': [{'$ref': '#/components/schemas/Foo'}]}) == {
+            '$ref': '#/components/schemas/Foo'
+        }
+
+
 def test_url_tooling_with_lazy_url():
     some_url = "http://api.example.org/accounts/"
 

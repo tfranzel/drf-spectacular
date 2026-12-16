@@ -1,5 +1,6 @@
 from unittest import mock
 
+from django.db import models
 from rest_framework import serializers, viewsets
 from rest_framework.views import APIView
 
@@ -88,4 +89,44 @@ def test_validator_addition_for_oas31(no_warnings):
             'field': {'maxLength': 40, 'type': ['string', 'null']}
         },
         'type': 'object'
+    }
+
+
+@mock.patch('drf_spectacular.settings.spectacular_settings.OAS_VERSION', '3.1.0')
+def test_enum_ref_with_default_sibling_oas31(no_warnings):
+    class Status(models.TextChoices):
+        AVAILABLE = 'Available'
+
+    class OtherStatus(models.TextChoices):
+        PENDING = 'Pending'
+
+    class XSerializer(serializers.Serializer):
+        status = serializers.ChoiceField(choices=Status.choices, default=Status.AVAILABLE)
+        statuses = serializers.ListField(
+            child=serializers.ChoiceField(choices=OtherStatus.choices, default=OtherStatus.PENDING),
+            required=False,
+        )
+
+    class XAPIView(APIView):
+        @extend_schema(responses=XSerializer)
+        def get(self, request):
+            pass  # pragma: no cover
+
+    schema = generate_schema('x', view=XAPIView)
+
+    assert schema['components']['schemas']['X'] == {
+        'properties': {
+            'status': {
+                '$ref': '#/components/schemas/StatusEnum',
+                'default': 'Available',
+            },
+            'statuses': {
+                'type': 'array',
+                'items': {
+                    '$ref': '#/components/schemas/StatusesEnum',
+                    'default': 'Pending',
+                },
+            },
+        },
+        'type': 'object',
     }

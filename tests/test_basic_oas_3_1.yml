@@ -187,8 +187,7 @@ components:
             $ref: '#/components/schemas/Song'
           readOnly: true
         single:
-          allOf:
-          - $ref: '#/components/schemas/Song'
+          $ref: '#/components/schemas/Song'
           readOnly: true
         title:
           type: string
@@ -228,8 +227,7 @@ components:
             $ref: '#/components/schemas/Song'
           readOnly: true
         single:
-          allOf:
-          - $ref: '#/components/schemas/Song'
+          $ref: '#/components/schemas/Song'
           readOnly: true
         title:
           type: string

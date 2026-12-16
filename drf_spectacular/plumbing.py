@@ -539,7 +539,7 @@ def safe_ref(schema: _SchemaType) -> _SchemaType:
     ensure that $ref has its own context and does not remove potential sibling
     entries when $ref is substituted. also remove useless singular "allOf" .
     """
-    if '$ref' in schema and len(schema) > 1:
+    if '$ref' in schema and len(schema) > 1 and not is_jsonschema_compliant():
         return {'allOf': [{'$ref': schema.pop('$ref')}], **schema}
     if 'allOf' in schema and len(schema) == 1 and len(schema['allOf']) == 1:
         return schema['allOf'][0]
