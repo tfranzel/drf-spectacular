@@ -3703,3 +3703,20 @@ def test_openapi_version_3_2_0(no_warnings):
 
     schema = generate_schema('x', XViewSet)
     assert schema["openapi"] == "3.2.0"
+
+
+def test_no_redundant_min_length_on_enum_parameters(no_warnings):
+    class QuerySerializer(serializers.Serializer):
+        sort = serializers.ChoiceField(choices=['name', 'display_name'], required=False)
+        search = serializers.CharField(required=False)
+
+    @extend_schema(parameters=[QuerySerializer], responses=OpenApiTypes.STR)
+    @api_view(['GET'])
+    def view_func(request, format=None):
+        pass  # pragma: no cover
+
+    schema = generate_schema('x', view_function=view_func)
+    parameters = {p['name']: p['schema'] for p in schema['paths']['/x']['get']['parameters']}
+    assert 'minLength' not in parameters['sort']
+    assert sorted(parameters['sort']['enum']) == ['display_name', 'name']
+    assert parameters['search'] == {'type': 'string', 'minLength': 1}

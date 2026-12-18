@@ -414,7 +414,9 @@ def build_parameter_type(
     if default is not None and 'default' not in irrelevant_field_meta:
         schema['schema']['default'] = default
     if not allow_blank and schema['schema'].get('type') == 'string':
-        schema['schema']['minLength'] = schema['schema'].get('minLength', 1)
+        # enum without blank value already excludes the empty string
+        if '' in schema['schema'].get('enum', ['']):
+            schema['schema']['minLength'] = schema['schema'].get('minLength', 1)
     if examples:
         schema['examples'] = examples
     if extensions:
