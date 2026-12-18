@@ -3703,3 +3703,27 @@ def test_openapi_version_3_2_0(no_warnings):
 
     schema = generate_schema('x', XViewSet)
     assert schema["openapi"] == "3.2.0"
+
+
+def test_extend_schema_action_does_not_retain_last_view(no_warnings):
+    # https://github.com/tfranzel/drf-spectacular/issues/1569
+    # the schema class in the action kwargs must not gain a class attribute
+    # referencing the view instance that last served the action
+    import gc
+    import weakref
+
+    class XViewSet(viewsets.ViewSet):
+        @extend_schema(responses={200: None})
+        @action(detail=False, methods=['get'])
+        def ping(self, request):
+            pass  # pragma: no cover
+
+    schema_cls = XViewSet.ping.kwargs['schema']
+    # routers pass the kwargs as initkwargs on every request
+    view = XViewSet(schema=schema_cls)
+    view_ref = weakref.ref(view)
+    del view
+    gc.collect()
+
+    assert 'view' not in schema_cls.__dict__
+    assert view_ref() is None
