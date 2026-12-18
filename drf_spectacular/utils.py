@@ -29,6 +29,26 @@ _SchemaType = Dict[str, Any]
 Direction = Literal['request', 'response']
 
 
+class _ExtendedSchemaMeta(type):
+    """
+    Metaclass for the schema classes created by @extend_schema.
+
+    Those classes (not instances) are put into the action's kwargs to avoid
+    descriptor weakref collisions, so DRF routers pass them as initkwargs and
+    ``View.__init__`` assigns them through the ``schema`` descriptor. That
+    descriptor sets ``other.view = instance``; with ``other`` being a class
+    this would create a class attribute holding a strong reference to the
+    last view instance that served the action, keeping its request and
+    response alive for the lifetime of the process. The schema class itself
+    never needs a view (instances created for schema generation get their
+    own), so drop such assignments instead of storing them.
+    """
+    def __setattr__(cls, name, value):
+        if name == 'view':
+            return
+        super().__setattr__(name, value)
+
+
 class PolymorphicProxySerializer(Serializer):
     """
     This class is to be used with :func:`@extend_schema <.extend_schema>` to
@@ -443,7 +463,11 @@ def extend_schema(
             method_scope = methods is None or ext_schema.method in methods
             return method_scope and version_scope
 
-        class ExtendedSchema(BaseSchema):
+        # only impose our metaclass on plain schema classes; a custom schema
+        # class with its own metaclass keeps it (see _ExtendedSchemaMeta)
+        extended_meta = _ExtendedSchemaMeta if type(BaseSchema) is type else type(BaseSchema)
+
+        class ExtendedSchema(BaseSchema, metaclass=extended_meta):
             def get_operation(self, path, path_regex, path_prefix, method, registry):
                 self.method = method.upper()
 
