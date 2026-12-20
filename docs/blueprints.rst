@@ -190,3 +190,12 @@ UI:
     REST_KNOX = {
         "AUTH_HEADER_PREFIX": "Bearer",
     }
+
+drf-paymos-auth
+---------------
+
+`drf-paymos-auth <https://github.com/Paymos-labs/drf-paymos-auth>`_ provides Django REST Framework
+authentication, permissions, and replay protection for `Paymos <https://paymos.io/docs/webhooks/verify>`_
+``X-Webhook-Signature`` HMAC-SHA256 webhooks.
+
+.. literalinclude:: blueprints/drf_paymos_auth.py
