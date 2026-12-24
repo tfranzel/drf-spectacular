@@ -2585,6 +2585,28 @@ def test_int64_detection(kwargs, expected, no_warnings):
     assert schema['components']['schemas']['X']['properties']['field'] == expected
 
 
+def test_read_only_big_integer(no_warnings):
+    class Counter(models.Model):
+        total = models.BigIntegerField()
+        small = models.IntegerField()
+
+    class CounterSerializer(serializers.ModelSerializer):
+        class Meta:
+            model = Counter
+            fields = ('total', 'small')
+            read_only_fields = fields
+
+    @extend_schema(responses=CounterSerializer)
+    @api_view(['GET'])
+    def view_func(request):
+        pass  # pragma: no cover
+
+    schema = generate_schema('counter', view_function=view_func)
+    properties = schema['components']['schemas']['Counter']['properties']
+    assert properties['total'] == {'type': 'integer', 'format': 'int64', 'readOnly': True}
+    assert properties['small'] == {'type': 'integer', 'readOnly': True}
+
+
 def test_description_whitespace_stripping(no_warnings):
     class XViewset(viewsets.ModelViewSet):
         """ view: oneliner with leading/trailing whitespace """
