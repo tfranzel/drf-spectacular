@@ -17,6 +17,10 @@ class RollupMixin:
 
         if isinstance(self, PolymorphicProxySerializerExtension):
             sub_serializers = self.target.serializers
+            if isinstance(sub_serializers, dict):
+                # Explicit discriminator mappings can describe unrelated serializers
+                # with differently typed fields of the same name. Keep their oneOf.
+                return schema
         else:
             sub_serializers = [
                 self.target._get_serializer_from_model_or_instance(sub_model)

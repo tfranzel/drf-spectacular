@@ -1,3 +1,4 @@
+import runpy
 from random import choice
 from unittest import mock
 
@@ -7,11 +8,16 @@ from rest_framework import serializers, viewsets
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
+from drf_spectacular.extensions import OpenApiSerializerExtension
 from drf_spectacular.openapi import AutoSchema
+from drf_spectacular.settings import spectacular_settings
 from drf_spectacular.utils import (
     OpenApiParameter, PolymorphicProxySerializer, extend_schema, extend_schema_field,
 )
-from tests import assert_schema, generate_schema, get_request_schema, get_response_schema
+from tests import (
+    assert_schema, build_absolute_file_path, generate_schema, get_request_schema,
+    get_response_schema,
+)
 
 
 class LegalPerson2(models.Model):
@@ -120,6 +126,15 @@ def test_polymorphic(no_warnings, viewset):
         generate_schema('persons', viewset),
         'tests/test_polymorphic.yml'
     )
+
+
+def test_polymorphic_rollup_explicit_mapping(no_warnings, monkeypatch):
+    # Keep the blueprint's extensions and postprocessing hooks local to this test.
+    monkeypatch.setattr(OpenApiSerializerExtension, '_registry', [])
+    monkeypatch.setattr(spectacular_settings, 'POSTPROCESSING_HOOKS', [])
+    runpy.run_path(build_absolute_file_path('docs/blueprints/rollup.py'))
+
+    assert_schema(generate_schema('persons', ExplicitPersonViewSet), 'tests/test_polymorphic.yml')
 
 
 def test_polymorphic_serializer_as_field_via_extend_schema_field(no_warnings):
