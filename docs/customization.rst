@@ -116,6 +116,23 @@ You can apply it also to the method of a ``SerializerMethodField``.
         def get_field_custom(self, object):
             return '2020-03-06 20:54:00.104248'
 
+To describe a field in the schema, set ``help_text`` on the field. A
+serializer class docstring can describe the whole serializer, but a field
+subclass's docstring is not used as the field description.
+
+For a reusable description on a custom choice field, provide a default
+``help_text`` in its constructor:
+
+.. code-block:: python
+
+    class OrderStatusField(serializers.ChoiceField):
+        def __init__(self, **kwargs):
+            kwargs.setdefault('help_text', 'The current state of the order.')
+            super().__init__(choices=['pending', 'shipped'], **kwargs)
+
+A serializer can still pass ``help_text`` when creating the field to override
+the default description.
+
 Step 4: :py:class:`@extend_schema_serializer <drf_spectacular.utils.extend_schema_serializer>`
 ----------------------------------------------------------------------------------------------
 
