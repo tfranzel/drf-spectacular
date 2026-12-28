@@ -873,6 +873,11 @@ class AutoSchema(ViewInspector):
             # Use int64 for format if value outside the 32-bit signed integer range [-2,147,483,648 to 2,147,483,647].
             if not all(-2147483648 <= int(content.get(key, 0)) <= 2147483647 for key in ('maximum', 'minimum')):
                 content['format'] = 'int64'
+            elif field.read_only and isinstance(field.parent, serializers.ModelSerializer):
+                # DRF omits model validators, including integer bounds, for read-only fields.
+                model_field = follow_field_source(field.parent.Meta.model, field.source_attrs, emit_warnings=False)
+                if isinstance(model_field, models.BigIntegerField):
+                    content['format'] = 'int64'
             return append_meta(content, meta)
 
         if isinstance(field, serializers.FileField):
