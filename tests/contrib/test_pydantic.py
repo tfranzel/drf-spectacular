@@ -1,12 +1,12 @@
 import sys
 from decimal import Decimal
-from typing import List
+from typing import Generic, List, TypeVar
 
 import pytest
 from rest_framework.views import APIView
 
 from drf_spectacular.utils import extend_schema
-from tests import assert_schema, generate_schema
+from tests import assert_schema, generate_schema, get_request_schema, get_response_schema
 
 try:
     from pydantic import BaseModel, computed_field
@@ -53,6 +53,28 @@ def test_pydantic_decoration(no_warnings):
 
     schema = generate_schema('/x', view=XAPIView)
     assert_schema(schema, 'tests/contrib/test_pydantic.yml')
+
+
+@pytest.mark.contrib('pydantic')
+@pytest.mark.skipif(sys.version_info < (3, 9), reason='python 3.9+ is required by package')
+def test_pydantic_generic_component_names(no_warnings) -> None:
+    T = TypeVar('T')
+
+    class Envelope(BaseModel, Generic[T]):
+        data: T
+
+    class XAPIView(APIView):
+        @extend_schema(request=Envelope[int], responses=Envelope[B])
+        def post(self, request):
+            pass  # pragma: no cover
+
+    schema = generate_schema('/x', view=XAPIView)
+    operation = schema['paths']['/x']['post']
+    assert get_request_schema(operation) == {'$ref': '#/components/schemas/Envelope_int_'}
+    assert get_response_schema(operation) == {'$ref': '#/components/schemas/Envelope_B_'}
+    components = schema['components']['schemas']
+    assert components['Envelope_int_']['properties']['data']['type'] == 'integer'
+    assert components['Envelope_B_']['properties']['data']['$ref'] == '#/components/schemas/B'
 
 
 @pytest.mark.contrib('pydantic')

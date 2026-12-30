@@ -1,3 +1,5 @@
+import re
+
 from drf_spectacular.drainage import set_override, warn
 from drf_spectacular.extensions import OpenApiSerializerExtension
 from drf_spectacular.plumbing import ResolvedComponent, build_basic_type
@@ -25,7 +27,8 @@ class PydanticExtension(OpenApiSerializerExtension):
         # warnings involving the entry class.
         # TODO suppression may be migrated to new ComponentIdentity system
         set_override(self.target, 'suppress_collision_warning', True)
-        return self.target.__name__
+        # Generic models can have names like Envelope[Item], which are not valid component keys.
+        return re.sub(r'[^a-zA-Z0-9._-]', '_', self.target.__name__)
 
     def map_serializer(self, auto_schema, direction):
         # let pydantic generate a JSON schema
