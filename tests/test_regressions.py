@@ -3703,3 +3703,45 @@ def test_openapi_version_3_2_0(no_warnings):
 
     schema = generate_schema('x', XViewSet)
     assert schema["openapi"] == "3.2.0"
+
+
+def test_follow_field_source_through_reverse_relation_accessors(no_warnings):
+    class M20(models.Model):
+        pass  # pragma: no cover
+
+    class M20Foreign(models.Model):
+        m20 = models.ForeignKey(M20, on_delete=models.CASCADE)
+        value = models.IntegerField()
+
+    class M20Many(models.Model):
+        m20 = models.ManyToManyField(M20)
+        value = models.FloatField()
+
+    class M20Named(models.Model):
+        m20 = models.ForeignKey(
+            M20, on_delete=models.CASCADE, related_name='named', related_query_name='named_query'
+        )
+        value = models.BooleanField()
+
+    class XSerializer(serializers.ModelSerializer):
+        foreign = serializers.SlugRelatedField(
+            many=True, slug_field='value', source='m20foreign_set', read_only=True
+        )
+        many = serializers.SlugRelatedField(
+            many=True, slug_field='value', source='m20many_set', read_only=True
+        )
+        named = serializers.SlugRelatedField(many=True, slug_field='value', read_only=True)
+
+        class Meta:
+            model = M20
+            fields = ['foreign', 'many', 'named']
+
+    class XViewset(viewsets.ReadOnlyModelViewSet):
+        serializer_class = XSerializer
+        queryset = M20.objects.none()
+
+    schema = generate_schema('x', XViewset)
+    properties = schema['components']['schemas']['X']['properties']
+    assert properties['foreign']['items']['type'] == 'integer'
+    assert properties['many']['items'] == {'type': 'number', 'format': 'double'}
+    assert properties['named']['items'] == {'type': 'boolean'}

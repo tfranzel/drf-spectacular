@@ -634,6 +634,11 @@ def _follow_field_source(model, path: List[str]):
                 )
             return _follow_field_source(target_model, path[1:])
         else:
+            for relation in model._meta.related_objects:
+                # reverse relations are accessed via their accessor name (default: X_set), while
+                # get_field() only knows them by their query name (default: model name).
+                if relation.get_accessor_name() == path[0]:
+                    return _follow_field_source(relation.related_model, path[1:])
             target_model = model._meta.get_field(path[0]).related_model
             return _follow_field_source(target_model, path[1:])
 
